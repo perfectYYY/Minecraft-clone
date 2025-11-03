@@ -2,7 +2,7 @@
 // Created by leon on 25-10-29.
 //
 
-#include "Camera.h"
+#include "../headfile/Camera.h"
 #include <iostream>
 
 // 构造函数，带有向量参数

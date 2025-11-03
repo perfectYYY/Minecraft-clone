@@ -2,11 +2,15 @@
 // Created by leon on 25-10-29.
 //
 
-#include "Chunk.h"
+#include "../headfile/Chunk.h"
 #include <iostream>
 #include <map>
 #include <glm/glm.hpp>
-#include "/Users/code/MineCraft/ref/vendor/FastNoiseLite.h"
+#include <fstream>
+#include <string>
+#include <filesystem>
+#include "../../ref/vendor/FastNoiseLite.h"
+#include "../headfile/world.h"
 
 // --- 方块面部数据 ---
 // 定义一个方块 6 个面的顶点数据 (pos, uv)
@@ -79,12 +83,13 @@ std::map<BlockID, int> g_TextureLayerMap = {
 };
 
 
-Chunk::Chunk(int worldChunkX, int worldChunkZ) : m_VAO(0), m_VBO(0), m_VertexCount(0),m_WorldChunkX(worldChunkX), m_WorldChunkZ(worldChunkZ) {
-    // 用空气填充
+Chunk::Chunk(int worldChunkX, int worldChunkZ)
+    : m_VAO(0), m_VBO(0), m_VertexCount(0),
+      m_WorldChunkX(worldChunkX), m_WorldChunkZ(worldChunkZ) {
 
     FastNoiseLite noise;
-    noise.SetNoiseType(FastNoiseLite::NoiseType_Perlin); // 选择 Perlin 噪声
-    noise.SetFrequency(0.01f); // 噪声频率，影响地形起伏的“波长”
+    noise.SetNoiseType(FastNoiseLite::NoiseType_Perlin);
+    noise.SetFrequency(0.01f); // 噪声频率
     noise.SetSeed(19982);
 
     for (int x = 0; x < CHUNK_WIDTH; ++x) {
@@ -116,7 +121,7 @@ Chunk::Chunk(int worldChunkX, int worldChunkZ) : m_VAO(0), m_VBO(0), m_VertexCou
                     SetBlock(x, y, z, BlockID::Dirt);
                 } else if (y == surfaceHeight) { // 表面是草方块
                     SetBlock(x, y, z, BlockID::Grass);
-                } else { // 表面以上是空气
+                } else {
                     SetBlock(x, y, z, BlockID::Air);
                 }
             }
@@ -131,11 +136,36 @@ Chunk::~Chunk() {
     }
 }
 
-BlockID Chunk::GetBlock(int x, int y, int z) const {
-    if (x < 0 || x >= CHUNK_WIDTH || y < 0 || y >= CHUNK_HEIGHT || z < 0 || z >= CHUNK_DEPTH) {
-        return BlockID::Air; // 区块外的视为空气
+BlockID Chunk::GetBlock(int x, int y, int z, const World& world) const {
+    if (x >= 0 && x < CHUNK_WIDTH && y >= 0 && y < CHUNK_HEIGHT && z >= 0 && z < CHUNK_DEPTH) {
+        return m_Blocks[x][y][z];
     }
-    return m_Blocks[x][y][z];
+    int targetChunkX = m_WorldChunkX;
+    int targetChunkZ = m_WorldChunkZ;
+    int localX = x;
+    int localZ = z;
+
+    if (x < 0) { targetChunkX--; localX += CHUNK_WIDTH; }
+    else if (x >= CHUNK_WIDTH) { targetChunkX++; localX -= CHUNK_WIDTH; }
+
+    if (z < 0) { targetChunkZ--; localZ += CHUNK_DEPTH; }
+    else if (z >= CHUNK_DEPTH) { targetChunkZ++; localZ -= CHUNK_DEPTH; }
+
+    if (y < 0 || y >= CHUNK_HEIGHT) {
+        return BlockID::Air; // 世界顶部和底部之外都是空气
+    }
+
+    // 4. 使用“对讲机”(world) 查询邻居
+    std::shared_ptr<Chunk> neighbor = world.GetChunk(targetChunkX, targetChunkZ);
+
+    if (neighbor) {
+        // 5. 如果邻居已加载，返回邻居的数据
+        return neighbor->m_Blocks[localX][y][localZ];
+    } else {
+        // 6. 如果邻居未加载，只能假设它是空气
+        return BlockID::Air;
+    }
+
 }
 
 void Chunk::SetBlock(int x, int y, int z, BlockID id) {
@@ -151,7 +181,7 @@ bool IsBlockSolid(BlockID id) {
 }
 
 
-void Chunk::BuildMesh() {
+void Chunk::BuildMesh(const World& world) {
     // 动态的顶点列表 (pos, uv, layer) - 6 floats
     std::vector<float> meshVertices;
 
@@ -159,7 +189,7 @@ void Chunk::BuildMesh() {
         for (int x = 0; x < CHUNK_WIDTH; ++x) {
             for (int z = 0; z < CHUNK_DEPTH; ++z) {
 
-                BlockID currentBlock = GetBlock(x, y, z);
+                BlockID currentBlock = GetBlock(x, y, z,world);
                 if (!IsBlockSolid(currentBlock)) {
                     continue; // 这是空气方块，跳过
                 }
@@ -170,7 +200,7 @@ void Chunk::BuildMesh() {
                 // 检查 6 个邻居
 
                 // 顶面 (Y+)
-                if (!IsBlockSolid(GetBlock(x, y + 1, z))) {
+                if (!IsBlockSolid(GetBlock(x, y + 1, z,world))) {
                     for (int i = 0; i < 6; ++i) {
                         meshVertices.push_back(topFace[i * 5 + 0] + x); // X pos
                         meshVertices.push_back(topFace[i * 5 + 1] + y); // Y pos
@@ -182,7 +212,7 @@ void Chunk::BuildMesh() {
                 }
 
                 // 底面 (Y-)
-                if (!IsBlockSolid(GetBlock(x, y - 1, z)))
+                if (!IsBlockSolid(GetBlock(x, y - 1, z,world)))
                 {
                     for (int i = 0; i < 6; ++i)
                     {
@@ -196,7 +226,7 @@ void Chunk::BuildMesh() {
                 }
 
                 // 正面 (Z+)
-                if (!IsBlockSolid(GetBlock(x, y, z + 1))) {
+                if (!IsBlockSolid(GetBlock(x, y, z + 1,world))) {
                     for (int i = 0; i < 6; ++i) {
                         meshVertices.push_back(frontFace[i * 5 + 0] + x);
                         meshVertices.push_back(frontFace[i * 5 + 1] + y);
@@ -208,7 +238,7 @@ void Chunk::BuildMesh() {
                 }
 
 
-                if (!IsBlockSolid(GetBlock(x, y, z - 1)))
+                if (!IsBlockSolid(GetBlock(x, y, z - 1,world)))
                 {
                     for (int i = 0; i < 6; ++i)
                     {
@@ -221,7 +251,7 @@ void Chunk::BuildMesh() {
                     }
                 }
 
-                if (!IsBlockSolid(GetBlock(x+1, y, z)))
+                if (!IsBlockSolid(GetBlock(x+1, y, z,world)))
                 {
                     for (int i = 0; i < 6; ++i)
                     {
@@ -235,7 +265,7 @@ void Chunk::BuildMesh() {
                     }
                 }
 
-                if (!IsBlockSolid(GetBlock(x-1, y, z)))
+                if (!IsBlockSolid(GetBlock(x-1, y, z,world)))
                 {
                     for (int i = 0; i < 6; ++i)
                     {
@@ -251,7 +281,7 @@ void Chunk::BuildMesh() {
         }
     }
 
-    m_VertexCount = meshVertices.size() / 6; // 6 floats per vertex
+    m_VertexCount = meshVertices.size() / 6;
 
     // --- 上传 VBO 和 VAO ---
     if (m_VAO == 0) { // 第一次创建
@@ -282,3 +312,56 @@ void Chunk::Draw() {
     glBindVertexArray(m_VAO);
     glDrawArrays(GL_TRIANGLES, 0, m_VertexCount);
 }
+
+
+bool Chunk::SaveToFile(const std::string& directory) const {
+    // 确保保存目录存在 (需要 C++17 和 <filesystem>)
+    try {
+        if (!std::filesystem::exists(directory)) {
+            std::filesystem::create_directories(directory);
+        }
+    } catch (const std::filesystem::filesystem_error& e) {
+        std::cerr << "ERROR::FILESYSTEM::CREATE_DIR_FAILED: " << e.what() << std::endl;
+        return false;
+    }
+
+    std::string filePath = directory + "/chunk_" +
+                           std::to_string(m_WorldChunkX) + "_" +
+                           std::to_string(m_WorldChunkZ) + ".dat";
+
+    // 以二进制模式打开文件用于写入
+    std::ofstream outFile(filePath, std::ios::binary);
+    if (!outFile.is_open()) {
+        std::cerr << "ERROR::CHUNK::SAVE_FAILED: Could not open file for saving: " << filePath << std::endl;
+        return false;
+    }
+
+    // 直接将 m_Blocks 数组的内存内容写入文件
+    outFile.write(reinterpret_cast<const char*>(m_Blocks), sizeof(m_Blocks));
+    outFile.close();
+
+    // std::cout << "Chunk saved: " << filePath << std::endl;
+    return true;
+}
+
+
+
+bool Chunk::LoadFromFile(const std::string& directory) {
+    std::string filePath = directory + "/chunk_" +
+                           std::to_string(m_WorldChunkX) + "_" +
+                           std::to_string(m_WorldChunkZ) + ".dat";
+
+    std::ifstream inFile(filePath, std::ios::binary);
+    if (!inFile.is_open()) {
+        // 文件不存在，这不是一个错误，意味着这是一个新区块
+        return false;
+    }
+
+    // 从文件读取数据，直接覆盖 m_Blocks 数组的内存
+    inFile.read(reinterpret_cast<char*>(m_Blocks), sizeof(m_Blocks));
+    inFile.close();
+
+    // std::cout << "Chunk loaded from file: " << filePath << std::endl;
+    return true;
+}
+

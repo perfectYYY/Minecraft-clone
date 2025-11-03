@@ -8,13 +8,12 @@
 #include <iostream>
 
 // 包含我们自己创建的类
-#include "engine/shader_load.h"
-#include "engine/texture_array.h"
-#include "engine/Camera.h"
-#include "world/Chunk.h"
-#include "world/world.h"
+#include "engine/headfile/shader_load.h"
+#include "engine/headfile/texture_array.h"
+#include "engine/headfile/Camera.h"
+#include "world/headfile/Chunk.h"
+#include "world/headfile/world.h"
 
-// --- 全局变量和函数声明 ---
 
 
 void framebuffer_size_callback(GLFWwindow* window, int width, int height);
@@ -29,7 +28,6 @@ const unsigned int SCR_WIDTH = 1280;
 const unsigned int SCR_HEIGHT = 720;
 
 // 摄像机实例
-// 将摄像机初始位置设置在 (8, 5, 18)
 Camera camera(glm::vec3(8.0f, 5.0f, 18.0f));
 float lastX = SCR_WIDTH / 2.0f;
 float lastY = SCR_HEIGHT / 2.0f;
@@ -85,24 +83,22 @@ int main()
     std::cout << "OpenGL Version: " << glGetString(GL_VERSION) << std::endl;
 
     // --- 6. 加载着色器 ---
-    Shader chunkShader("/Users/code/MineCraft/ref/shaders/chunk.vert", "/Users/code/MineCraft/ref/shaders/chunk.frag");
+    Shader chunkShader("ref/shaders/chunk.vert", "ref/shaders/chunk.frag");
 
     // --- 7. 加载纹理数组 ---
     texture_array blockTextures(128, 128, 10);
 
     // 加载纹理，并记录它们的层索引
-    int stoneLayer = blockTextures.LoadTextureLayer("/Users/code/MineCraft/ref/textures/stone.png");
-    int dirtLayer = blockTextures.LoadTextureLayer("/Users/code/MineCraft/ref/textures/dirt.png");
-    int grassLayer = blockTextures.LoadTextureLayer("/Users/code/MineCraft/ref/textures/grass.png");
+    int stoneLayer = blockTextures.LoadTextureLayer("ref/textures/stone.png");
+    int dirtLayer = blockTextures.LoadTextureLayer("ref/textures/dirt.png");
+    int grassLayer = blockTextures.LoadTextureLayer("ref/textures/grass.png");
     std::cout << "Loaded stone.png to layer: " << stoneLayer << std::endl;
     std::cout << "Loaded stone.png to layer: " << dirtLayer << std::endl;
     std::cout << "Loaded stone.png to layer: " << grassLayer << std::endl;
 
-    // 激活着色器并设置一次纹理单元
     chunkShader.use();
-    chunkShader.setInt("ourTextureArray", 0); // 告诉 GLSL 采样器使用 0 号纹理单元
+    chunkShader.setInt("ourTextureArray", 0); // 使用 0 号纹理单元
 
-    // --- 8. 创建世界 ---
 
     std::cout << "Initializing world..." << std::endl;
     World gameWorld;
@@ -111,7 +107,6 @@ int main()
     std::cout << "World initialization complete!" << std::endl;
 
 
-    // --- 9. 渲染循环 ---
     while (!glfwWindowShouldClose(window))
     {
         // a. 计算时间差 (DeltaTime)
@@ -121,7 +116,7 @@ int main()
 
         // b. 处理输入
         processInput(window);
-
+        gameWorld.Update(camera.Position);
         // c. 渲染指令
         glClearColor(0.2f, 0.3f, 0.3f, 1.0f); // 天空蓝
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);

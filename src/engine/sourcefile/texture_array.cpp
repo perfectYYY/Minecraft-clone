@@ -2,11 +2,11 @@
 // Created by leon on 25-10-29.
 //
 
-#include "texture_array.h"
+#include "../headfile/texture_array.h"
 #include <iostream>
 #include <glad/glad.h>
 #define STB_IMAGE_IMPLEMENTATION
-#include "stb_image.h"
+#include "../headfile/stb_image.h"
 
 // -----------------------------------------------------------------------------
 // TEXTURE_ARRAY 类实现 (OpenGL 3.3 Core Profile 兼容版本)

@@ -12,11 +12,11 @@ target_include_directories(glad PUBLIC glad/include)
 
 add_executable(MineCraft
         src/main.cpp
-        src/Engine/shader_load.cpp
-        src/Engine/texture_array.cpp
-        src/Engine/Camera.cpp
-        src/World/Chunk.cpp
-        src/World/world.cpp)
+        src/engine/sourcefile/shader_load.cpp
+        src/engine/sourcefile/texture_array.cpp
+        src/engine/sourcefile/Camera.cpp
+        src/world/sourcefile/Chunk.cpp
+        src/world/sourcefile/world.cpp)
 
 target_link_libraries(MineCraft PRIVATE
         glad

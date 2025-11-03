@@ -2,7 +2,7 @@
 out vec4 FragColor;
 
 in vec2 vTexCoord;
-flat in float vTexLayer; // 接收来自顶点的、未插值的层索引
+flat in float vTexLayer;
 
 uniform sampler2DArray ourTextureArray;
 

@@ -10,14 +10,13 @@
 #include <memory>
 
 #include "Chunk.h"
-#include "/Users/code/MineCraft/src/engine/shader_load.h"
+#include "../../engine/headfile/shader_load.h"
 
 
 struct ChunkKey {
     int x;
     int z;
 
-    // 必须定义 operator< 才能作为 std::map 的键
     bool operator<(const ChunkKey& other) const {
         if (x != other.x) {
             return x < other.x;
@@ -35,14 +34,18 @@ public:
     void Update(const glm::vec3& cameraPos); // 假设未来会根据摄像机更新
     void Draw(Shader& shader); // 绘制所有加载的区块
 
+    std::shared_ptr<Chunk> GetChunk(int chunkX, int chunkZ) const;
+
 private:
     std::map<ChunkKey, std::shared_ptr<Chunk>> m_LoadedChunks;
     int m_RenderDistance; // 以区块为单位的渲染距离 (例如 3 表示 3x3 个区块)
+    int m_CurrentCameraChunkX;
+    int m_CurrentCameraChunkZ;
+    std::string m_SaveDirectory;
 
-    // Helper function to get a chunk
-    std::shared_ptr<Chunk> GetChunk(int chunkX, int chunkZ);
-    // Helper function to create and add a chunk
     void CreateChunk(int chunkX, int chunkZ);
+    void DeleteChunk(int chunkX, int chunkZ);
+    void RebuildAllMeshes();
 };
 
 

@@ -9,8 +9,9 @@
 #include <glad/glad.h>
 #include <vector>
 
-// 前向声明，告诉 Chunk 类 ChunkMesher 存在
+// 前向声明
 class ChunkMesher;
+class World;
 
 class Chunk {
 public:
@@ -21,11 +22,14 @@ public:
     Chunk(int worldChunkX = 0, int worldChunkZ = 0);
     ~Chunk();
 
-    BlockID GetBlock(int x, int y, int z) const;
+    BlockID GetBlock(int x, int y, int z,const World& world) const;
     void SetBlock(int x, int y, int z, BlockID id);
 
-    void BuildMesh(); // 调用 Mesher 来生成 VBO
-    void Draw();      // 渲染这个 Chunk
+    void BuildMesh(const World& world);
+    void Draw();
+    bool SaveToFile(const std::string& directory) const;
+    bool LoadFromFile(const std::string& directory);
+
     BlockID m_Blocks[CHUNK_WIDTH][CHUNK_HEIGHT][CHUNK_DEPTH];
 
     int m_WorldChunkX;
@@ -34,7 +38,7 @@ public:
 private:
 
 
-    // Mesh 数据 (VAO, VBO 和顶点数量)
+    // Mesh 数据
     unsigned int m_VAO, m_VBO;
     int m_VertexCount;
 
