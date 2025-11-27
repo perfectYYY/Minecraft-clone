@@ -15,8 +15,6 @@ public:
     unsigned int m_TextureID;
 
     // 构造函数：分配存储空间
-    // textureSize 必须是你所有纹理的共同尺寸 (例如 32x32)
-    // maxLayers 是你这个数组最多能装多少张纹理
     texture_array(int textureWidth, int textureHeight, int maxLayers, GLenum format = GL_RGBA);
     ~texture_array();
 
@@ -29,7 +27,7 @@ public:
 
 private:
     int m_Width, m_Height, m_MaxLayers;
-    int m_CurrentLayer; // 跟踪当前已经加载了多少层
+    int m_CurrentLayer;
 };
 
 

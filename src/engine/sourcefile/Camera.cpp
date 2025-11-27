@@ -5,32 +5,24 @@
 #include "../headfile/Camera.h"
 #include <iostream>
 
-// 构造函数，带有向量参数
-Camera::Camera(glm::vec3 position, glm::vec3 up, float yaw, float pitch)
-    : Front(glm::vec3(0.0f, 0.0f, -1.0f)), MovementSpeed(SPEED), MouseSensitivity(SENSITIVITY), Zoom(ZOOM)
+//构造函数
+Camera::Camera(const CameraConfig& config)
+    : Position(config.Position),
+      Front(glm::vec3(0.0f, 0.0f, -1.0f)),
+      WorldUp(config.WorldUp),
+      Yaw(config.Yaw),
+      Pitch(config.Pitch),
+      MovementSpeed(config.MovementSpeed),
+      MouseSensitivity(config.MouseSensitivity),
+      Zoom(config.Zoom)
 {
-    Position = position;
-    WorldUp = up;
-    Yaw = yaw;
-    Pitch = pitch;
     updateCameraVectors();
 }
 
-// 构造函数，带有标量参数
-Camera::Camera(float posX, float posY, float posZ, float upX, float upY, float upZ, float yaw, float pitch)
-    : Front(glm::vec3(0.0f, 0.0f, -1.0f)), MovementSpeed(SPEED), MouseSensitivity(SENSITIVITY), Zoom(ZOOM)
-{
-    Position = glm::vec3(posX, posY, posZ);
-    WorldUp = glm::vec3(upX, upY, upZ);
-    Yaw = yaw;
-    Pitch = pitch;
-    updateCameraVectors();
-}
 
 // 返回由欧拉角计算出的视图矩阵
-glm::mat4 Camera::GetViewMatrix()
+glm::mat4 Camera::GetViewMatrix()const
 {
-    // glm::lookAt(摄像机位置, 摄像机看向哪里, 世界坐标系中哪个方向是上方)
     return glm::lookAt(Position, Position + Front, Up);
 }
 
@@ -38,22 +30,19 @@ glm::mat4 Camera::GetViewMatrix()
 void Camera::ProcessKeyboard(Camera_Movement direction, float deltaTime)
 {
     float velocity = MovementSpeed * deltaTime;
-    if (direction == FORWARD)
+    if (direction == Camera_Movement::FORWARD)
         Position += Front * velocity;
-    if (direction == BACKWARD)
+    if (direction == Camera_Movement::BACKWARD)
         Position -= Front * velocity;
-    if (direction == LEFT)
+    if (direction == Camera_Movement::LEFT)
         Position -= Right * velocity;
-    if (direction == RIGHT)
+    if (direction == Camera_Movement::RIGHT)
         Position += Right * velocity;
-    if (direction == UP)
-        Position += WorldUp * velocity; // 直接向上移动
-    if (direction == DOWN)
-        Position -= WorldUp * velocity; // 直接向下移动
+    if (direction == Camera_Movement::UP)
+        Position += WorldUp * velocity;
+    if (direction == Camera_Movement::DOWN)
+        Position -= WorldUp * velocity;
 
-    // 可选：限制摄像机在 XZ 平面上移动，保持 Y 轴不变 (用于第一人称视角，防止上下飞)
-    // 如果是飞行模式，则不需要这行
-    // Position.y = 0.0f;
 }
 
 // 根据从鼠标输入系统接收到的偏移值处理输入
@@ -99,6 +88,6 @@ void Camera::updateCameraVectors()
     Front = glm::normalize(front);
 
     // 重新计算 Right 和 Up 向量
-    Right = glm::normalize(glm::cross(Front, WorldUp));  // 向量叉积，得到 Right 向量
-    Up    = glm::normalize(glm::cross(Right, Front));   // 向量叉积，得到 Up 向量
+    Right = glm::normalize(glm::cross(Front, WorldUp));
+    Up    = glm::normalize(glm::cross(Right, Front));
 }

@@ -1,28 +1,42 @@
-//
-// Created by leon on 25-10-29.
-//
-
 #ifndef WORLD_H
 #define WORLD_H
 
 #include <vector>
 #include <map>
 #include <memory>
+#include <queue>
+#include <mutex>
+#include <set>
+#include <glm/glm.hpp>
 
-#include "Chunk.h"
+#include "../core/headfile/Chunk.h"
+#include "../core/gen/headfile/WorldGenerator.h"
+#include "../core/headfile/ChunkMesh.h"
+#include "../graphics/headfile/ChunkRenderer.h"
+#include "../../engine/core/headfile/ThreadPool.h" // 引入线程池
 #include "../../engine/headfile/shader_load.h"
-
 
 struct ChunkKey {
     int x;
     int z;
-
     bool operator<(const ChunkKey& other) const {
-        if (x != other.x) {
-            return x < other.x;
-        }
+        if (x != other.x) return x < other.x;
         return z < other.z;
     }
+    bool operator==(const ChunkKey& other) const {
+        return x == other.x && z == other.z;
+    }
+};
+
+// 定义任务结果类型
+struct GenerationResult {
+    int x, z;
+    std::shared_ptr<Chunk> chunk;
+};
+
+struct MeshResult {
+    int x, z;
+    std::shared_ptr<ChunkMesh> mesh;
 };
 
 class World {
@@ -30,24 +44,50 @@ public:
     World();
     ~World();
 
-    void InitWorld(int renderDistance); // 初始化世界，根据渲染距离生成初始区块
-    void Update(const glm::vec3& cameraPos); // 假设未来会根据摄像机更新
-    void Draw(Shader& shader); // 绘制所有加载的区块
+    void InitWorld(int renderDistance, int seed);
+    void Update(const glm::vec3& cameraPos);
+    void Draw(Shader& shader);
 
+    BlockID GetBlock(int x, int y, int z) const;
     std::shared_ptr<Chunk> GetChunk(int chunkX, int chunkZ) const;
 
 private:
+    // --- 核心数据 ---
+    // 为了线程安全，我们需要锁
+    mutable std::mutex m_ChunkMutex;
     std::map<ChunkKey, std::shared_ptr<Chunk>> m_LoadedChunks;
-    int m_RenderDistance; // 以区块为单位的渲染距离 (例如 3 表示 3x3 个区块)
+
+    // --- 渲染数据 ---
+    // 渲染器只在主线程访问，不需要锁
+    std::map<ChunkKey, std::unique_ptr<ChunkRenderer>> m_ChunkRenderers;
+
+    // --- 异步系统 ---
+    ThreadPool m_ThreadPool;
+
+    // 结果队列 (工作线程写入，主线程读取)
+    std::mutex m_ResultMutex;
+    std::queue<GenerationResult> m_GenResults;
+    std::queue<MeshResult> m_MeshResults;
+
+    // 防止重复提交任务的集合
+    std::set<ChunkKey> m_ChunksBeingGenerated;
+    std::set<ChunkKey> m_ChunksBeingMeshed;
+
+    // --- 生成管线 ---
+    WorldProfile m_WorldProfile;
+    std::unique_ptr<WorldGenerator> m_WorldGenerator;
+
+    int m_RenderDistance;
     int m_CurrentCameraChunkX;
     int m_CurrentCameraChunkZ;
-    std::string m_SaveDirectory;
 
-    void CreateChunk(int chunkX, int chunkZ);
-    void DeleteChunk(int chunkX, int chunkZ);
-    void RebuildAllMeshes();
+    void RequestChunkLoad(int x, int z);
+    void RequestChunkMesh(int x, int z);
+
+    void ProcessResults();
+
+
+    bool CanBuildMesh(int x, int z) const;
 };
-
-
 
 #endif //WORLD_H

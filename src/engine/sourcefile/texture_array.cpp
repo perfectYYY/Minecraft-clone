@@ -8,9 +8,6 @@
 #define STB_IMAGE_IMPLEMENTATION
 #include "../headfile/stb_image.h"
 
-// -----------------------------------------------------------------------------
-// TEXTURE_ARRAY 类实现 (OpenGL 3.3 Core Profile 兼容版本)
-// -----------------------------------------------------------------------------
 
 texture_array::texture_array(int textureWidth, int textureHeight, int maxLayers, GLenum format)
     : m_Width(textureWidth), m_Height(textureHeight), m_MaxLayers(maxLayers), m_CurrentLayer(0)
@@ -18,31 +15,26 @@ texture_array::texture_array(int textureWidth, int textureHeight, int maxLayers,
     glGenTextures(1, &m_TextureID);
     glBindTexture(GL_TEXTURE_2D_ARRAY, m_TextureID);
 
-    // --- OpenGL 3.3 兼容方式分配存储空间 (可变存储) ---
-    // 使用 glTexImage3D 为所有层分配内存，但不填充数据 (data = NULL)
-    // 注意这里我们只为 mipmap level 0 分配
+
     glTexImage3D(
         GL_TEXTURE_2D_ARRAY,
         0,                 // Mipmap level
-        format,            // 内部格式 (例如 GL_RGBA8 或 GL_RGB8)
+        format,            // 内部格式
         m_Width,           // 纹理宽度
         m_Height,          // 纹理高度
         m_MaxLayers,       // 纹理深度（层数）
         0,                 // 边框 (必须为0)
-        format,            // 数据格式 (与内部格式匹配)
+        format,            // 数据格式
         GL_UNSIGNED_BYTE,  // 数据类型
-        NULL               // 初始数据为 NULL，只分配空间
+        NULL               // 只分配空间
     );
 
-    // 设置纹理参数 (《我的世界》风格使用最近邻插值)
     glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
     glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
     glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
     glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-    // 可选：如果希望防止 Z 轴（层）环绕，可以设置 GL_TEXTURE_WRAP_R
     glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_R, GL_CLAMP_TO_EDGE);
 
-    // 解绑
     glBindTexture(GL_TEXTURE_2D_ARRAY, 0);
 }
 

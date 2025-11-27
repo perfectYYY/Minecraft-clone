@@ -1,4 +1,3 @@
-
 #include <glad/glad.h>
 #include <GLFW/glfw3.h>
 #include <glm/glm.hpp>
@@ -7,20 +6,17 @@
 
 #include <iostream>
 
-// 包含我们自己创建的类
 #include "engine/headfile/shader_load.h"
 #include "engine/headfile/texture_array.h"
 #include "engine/headfile/Camera.h"
-#include "world/headfile/Chunk.h"
+
 #include "world/headfile/world.h"
+#include "world/graphics/headfile/SkyboxRenderer.h"
 
-
-
+// --- 函数声明 ---
 void framebuffer_size_callback(GLFWwindow* window, int width, int height);
 void mouse_callback(GLFWwindow* window, double xpos, double ypos);
 void scroll_callback(GLFWwindow* window, double xoffset, double yoffset);
-
-// 输入处理函数声明
 void processInput(GLFWwindow *window);
 
 // 窗口尺寸
@@ -28,18 +24,15 @@ const unsigned int SCR_WIDTH = 1280;
 const unsigned int SCR_HEIGHT = 720;
 
 // 摄像机实例
-Camera camera(glm::vec3(8.0f, 5.0f, 18.0f));
+Camera camera(CameraConfig{});
 float lastX = SCR_WIDTH / 2.0f;
 float lastY = SCR_HEIGHT / 2.0f;
 bool firstMouse = true;
 
 // 时间
-float deltaTime = 0.0f; // 当前帧与上一帧的时间差
-float lastFrame = 0.0f; // 上一帧的时间
+float deltaTime = 0.0f;
+float lastFrame = 0.0f;
 
-// -----------------------------------------------------------------------------
-// 主函数
-// -----------------------------------------------------------------------------
 int main()
 {
     // --- 1. 初始化 GLFW ---
@@ -47,117 +40,114 @@ int main()
     glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
     glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3);
     glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
-
 #ifdef __APPLE__
     glfwWindowHint(GLFW_OPENGL_FORWARD_COMPAT, GL_TRUE);
 #endif
 
     // --- 2. 创建窗口 ---
-    GLFWwindow* window = glfwCreateWindow(SCR_WIDTH, SCR_HEIGHT, "My Voxel Engine", NULL, NULL);
-    if (window == NULL)
-    {
+    GLFWwindow* window = glfwCreateWindow(SCR_WIDTH, SCR_HEIGHT, "Voxel Engine - Infinite Terrain", NULL, NULL);
+    if (window == NULL) {
         std::cout << "Failed to create GLFW window" << std::endl;
         glfwTerminate();
         return -1;
     }
     glfwMakeContextCurrent(window);
-
-    // --- 3. 设置回调函数 ---
     glfwSetFramebufferSizeCallback(window, framebuffer_size_callback);
     glfwSetCursorPosCallback(window, mouse_callback);
     glfwSetScrollCallback(window, scroll_callback);
-
-    // 告诉 GLFW 捕捉并隐藏鼠标光标
     glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_DISABLED);
 
-    // --- 4. 初始化 GLAD ---
-    if (!gladLoadGLLoader((GLADloadproc)glfwGetProcAddress))
-    {
+    // --- 3. 初始化 GLAD ---
+    if (!gladLoadGLLoader((GLADloadproc)glfwGetProcAddress)) {
         std::cout << "Failed to initialize GLAD" << std::endl;
         return -1;
     }
+    glEnable(GL_DEPTH_TEST);
 
-    // --- 5. 配置 OpenGL 全局状态 ---
-    glEnable(GL_DEPTH_TEST); // 启用深度测试
-
-    std::cout << "OpenGL Version: " << glGetString(GL_VERSION) << std::endl;
-
-    // --- 6. 加载着色器 ---
+    // --- 4. 资源加载 (Shader & Texture) ---
     Shader chunkShader("ref/shaders/chunk.vert", "ref/shaders/chunk.frag");
-
-    // --- 7. 加载纹理数组 ---
     texture_array blockTextures(128, 128, 10);
 
-    // 加载纹理，并记录它们的层索引
-    int stoneLayer = blockTextures.LoadTextureLayer("ref/textures/stone.png");
-    int dirtLayer = blockTextures.LoadTextureLayer("ref/textures/dirt.png");
-    int grassLayer = blockTextures.LoadTextureLayer("ref/textures/grass.png");
-    std::cout << "Loaded stone.png to layer: " << stoneLayer << std::endl;
-    std::cout << "Loaded stone.png to layer: " << dirtLayer << std::endl;
-    std::cout << "Loaded stone.png to layer: " << grassLayer << std::endl;
+    // 加载纹理
+    blockTextures.LoadTextureLayer("ref/textures/stone.png"); // layer 0
+    blockTextures.LoadTextureLayer("ref/textures/dirt.png");  // layer 1
+    blockTextures.LoadTextureLayer("ref/textures/grass.png"); // layer 2
+    blockTextures.LoadTextureLayer("ref/textures/log.png");    // layer 3
+    blockTextures.LoadTextureLayer("ref/textures/leaves.png");//layer 4
 
     chunkShader.use();
-    chunkShader.setInt("ourTextureArray", 0); // 使用 0 号纹理单元
+    chunkShader.setInt("ourTextureArray", 0);
+
+    SkyboxRenderer skybox;
+
+    skybox.Init("ref/textures/skybox/sky.hdr");
 
 
+    //  世界初始化
     std::cout << "Initializing world..." << std::endl;
     World gameWorld;
-    int renderDistance = 4;
-    gameWorld.InitWorld(renderDistance);
-    std::cout << "World initialization complete!" << std::endl;
 
+    // 设置渲染距离
+    int renderDistance = 6;
+
+    // 初始化世界,传入视距和种子
+    gameWorld.InitWorld(renderDistance, 19982);
+
+    int bufferWidth, bufferHeight;
+    glfwGetFramebufferSize(window, &bufferWidth, &bufferHeight);
+    glViewport(0, 0, bufferWidth, bufferHeight);
+
+    std::cout << "World initialization complete" << std::endl;
 
     while (!glfwWindowShouldClose(window))
     {
-        // a. 计算时间差 (DeltaTime)
+        // 时间计算
         float currentFrame = static_cast<float>(glfwGetTime());
         deltaTime = currentFrame - lastFrame;
         lastFrame = currentFrame;
 
-        // b. 处理输入
+        // 输入处理
         processInput(window);
+
+        // 1. 更新世界
+        // 根据摄像机位置加载新区块、生成地形、构建网格
+        // 并卸载远处的区块
         gameWorld.Update(camera.Position);
-        // c. 渲染指令
-        glClearColor(0.2f, 0.3f, 0.3f, 1.0f); // 天空蓝
+
+        glClearColor(0.53f, 0.81f, 0.92f, 1.0f);
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
-        // d. 激活着色器
         chunkShader.use();
+        chunkShader.setVec3("viewPos", camera.Position);
 
-        // e. 设置 MVP (Model-View-Projection) 矩阵
-        // 投影 (Projection) 矩阵
+        float time = (float)glfwGetTime();
+        float lightX = sin(time * 0.5f);
+        float lightY = abs(cos(time * 0.5f)) + 0.2f;
+        chunkShader.setVec3("lightDir", glm::normalize(glm::vec3(lightX, lightY, 0.5f)));
+
+        // 太阳光
+        chunkShader.setVec3("lightColor", glm::vec3(2.0f, 2.0f, 2.0f));
+
         glm::mat4 projection = glm::perspective(glm::radians(camera.Zoom), (float)SCR_WIDTH / (float)SCR_HEIGHT, 0.1f, 100.0f);
         chunkShader.setMat4("projection", projection);
 
-        // 视图 (View) 矩阵
         glm::mat4 view = camera.GetViewMatrix();
         chunkShader.setMat4("view", view);
 
-        // 模型 (Model) 矩阵
-        // 这个区块在世界中的位置是 (0,0,0)
-        glm::mat4 model = glm::mat4(1.0f);
-        chunkShader.setMat4("model", model);
+        blockTextures.Bind(0);
 
-        // f. 绑定纹理数组
-        blockTextures.Bind(0); // 绑定到 0 号纹理单元
-
-        // g. 绘制区块
+        // 2. 绘制世界
         gameWorld.Draw(chunkShader);
 
-        // h. 交换缓冲区和事件轮询
+        skybox.Draw(view, projection);
+
         glfwSwapBuffers(window);
         glfwPollEvents();
     }
 
-    // --- 10. 清理 ---
-    // (Chunk, Shader, TextureArray 的析构函数会自动清理 VBO/VAO/Program)
     glfwTerminate();
     return 0;
 }
-
-// -----------------------------------------------------------------------------
-// 回调函数和输入处理的实现
-// -----------------------------------------------------------------------------
 
 // 处理键盘输入
 void processInput(GLFWwindow *window)
@@ -166,17 +156,17 @@ void processInput(GLFWwindow *window)
         glfwSetWindowShouldClose(window, true);
 
     if (glfwGetKey(window, GLFW_KEY_W) == GLFW_PRESS)
-        camera.ProcessKeyboard(FORWARD, deltaTime);
+        camera.ProcessKeyboard(Camera_Movement::FORWARD, deltaTime);
     if (glfwGetKey(window, GLFW_KEY_S) == GLFW_PRESS)
-        camera.ProcessKeyboard(BACKWARD, deltaTime);
+        camera.ProcessKeyboard(Camera_Movement::BACKWARD, deltaTime);
     if (glfwGetKey(window, GLFW_KEY_A) == GLFW_PRESS)
-        camera.ProcessKeyboard(LEFT, deltaTime);
+        camera.ProcessKeyboard(Camera_Movement::LEFT, deltaTime);
     if (glfwGetKey(window, GLFW_KEY_D) == GLFW_PRESS)
-        camera.ProcessKeyboard(RIGHT, deltaTime);
+        camera.ProcessKeyboard(Camera_Movement::RIGHT, deltaTime);
     if (glfwGetKey(window, GLFW_KEY_SPACE) == GLFW_PRESS)
-        camera.ProcessKeyboard(UP, deltaTime);
+        camera.ProcessKeyboard(Camera_Movement::UP, deltaTime);
     if (glfwGetKey(window, GLFW_KEY_LEFT_SHIFT) == GLFW_PRESS)
-        camera.ProcessKeyboard(DOWN, deltaTime);
+        camera.ProcessKeyboard(Camera_Movement::DOWN, deltaTime);
 }
 
 // 窗口大小调整的回调
@@ -199,7 +189,7 @@ void mouse_callback(GLFWwindow* window, double xposIn, double yposIn)
     }
 
     float xoffset = xpos - lastX;
-    float yoffset = lastY - ypos; // Y 轴坐标从上到下
+    float yoffset = lastY - ypos;
 
     lastX = xpos;
     lastY = ypos;
